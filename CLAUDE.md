@@ -18,27 +18,52 @@ the binaries in a `LibCurl.framework` that all apps link.
 ## Pinned versions
 
 Set at the top of `build.sh`:
-- OpenSSL **3.0.12**
+- OpenSSL **3.5.10** (3.5 is LTS, supported to April 2030). Brings post-quantum key
+  exchange: TLS clients send `X25519MLKEM768` plus a classic `X25519` share by default,
+  so servers without ML-KEM still negotiate in one round trip, at the cost of a ~1.6 KB
+  ClientHello instead of ~400 bytes.
 - libcurl **8.1.2**
 - libssh2 **1.11.1 + fork** — from `github.com/palmin/libssh2` branch `shellfish-1.11.1`
   (the one ShellFish and Working Copy build), pinned in `libssh2-build.sh` to commit
-  `4d68df450b0b38be0a8a22bee470af268c461a2c` (cloned fresh each run). Has the
+  `dc687ec62a04624616daacbcb8187e4608857a06` (cloned fresh each run). Has the
   CVE-2026-55200 packet-length fix and the ML-KEM hybrid KEX code, which compiles only
-  against OpenSSL 3.5 or newer, so with 3.0.12 the build offers no `mlkem` KEX.
+  against OpenSSL 3.5 or newer (`src/openssl.h` checks `OPENSSL_VERSION_NUMBER`) and
+  puts `mlkem768x25519-sha256`, `mlkem768nistp256-sha256` and `mlkem1024nistp384-sha384`
+  first in the KEX list.
+- Until `dc687ec6` those hybrids failed about one handshake in 256: the classical secret
+  lost leading zero bytes before hashing. One test run rarely shows that, so after
+  touching KEX code loop a few thousand logged-in handshakes against the SFTP test
+  server (the lister and loop are in `Files/Plans/libssh2-pq-update.md`).
 - nghttp2 1.55.1 — present but **disabled** in our build (no HTTP/2)
 
 ### libssh2 build flags
 
 - Upstream `b89858b8` stopped offering 3DES, Blowfish, RC4, CAST, the MD5 and RIPEMD-160
   MACs and MD5-derived encrypted PEM keys unless opted in. Files must keep working with
-  old servers, so `libssh2-build.sh` passes `-DLIBSSH2_*_ENABLE` for all of them in
-  `LEGACY_ALGOS`; libssh2 lists them last, so a server only gets them when it offers
-  nothing better. After moving the pin, compare the offered lists before and after with
-  the lister in `Files/Plans/libssh2-pq-update.md` so nothing drops out unnoticed.
+  old servers, so `libssh2-build.sh` passes `-DLIBSSH2_*_ENABLE` in `LEGACY_ALGOS` for
+  3DES, MD5, MD5 PEM and RIPEMD-160; libssh2 lists them last, so a server only gets them
+  when it offers nothing better. After moving the pin, compare the offered lists before
+  and after with the lister in `Files/Plans/libssh2-pq-update.md` so nothing drops out
+  unnoticed.
 - The minimum OS is pinned with `-m*-version-min` (macOS 13.1 like curl, 14.0 for iOS and
   tvOS). Without it clang takes the SDK's own version, which shipped slices claiming iOS
   26.5 and macOS 26.0 to apps deploying to 18.2 and 15.2. Check with
   `otool -l <slice>.a | grep -A4 LC_BUILD_VERSION`.
+- Blowfish, RC4 and CAST (`blowfish-cbc`, `arcfour`, `arcfour128`, `cast128-cbc`) are
+  deliberately left off. OpenSSL 3 keeps those ciphers in its legacy provider, which
+  neither libssh2 nor the app loads, so a session that negotiated one failed when the
+  cipher was initialised; offering them only made a server that also had 3DES pick a
+  cipher that could not work. 3DES, HMAC-MD5 and HMAC-RIPEMD160 are in the default
+  provider and work. Enabling them again means loading the legacy provider first.
+
+### OpenSSL version checks in the scripts
+
+The OpenSSL scripts branch on the version string for no-bitcode builds and the tvOS
+`fork()` patches. They used to test `openssl-3.0*`, so any newer 3.x silently took the
+1.1 path (bitcode on, no tvOS patches); they now test `openssl-3*`. When moving to 4.x,
+grep for `openssl-3` and `"3"*` in `build.sh`, `build-curlonly.sh` and `openssl/` first.
+Several `sed` patches there match nothing in 3.0 or 3.5 (`async_posix.h`,
+`ui_openssl.c`, the `-e` engine edit of `15-ios.conf`); they are harmless leftovers.
 
 ## How to build
 
@@ -96,7 +121,7 @@ every platform, so `scripts/pre-release-tests` catches a regression here.
    iOS arm64, iOS-sim (x86_64+arm64), tvOS arm64, tvOS-sim (x86_64+arm64).
 5. **Assembly** — `build.sh` lipos the slices and emits
    `libcurl/libcrypto/libssl.xcframework` into
-   `archive/libcurl-8.1.2-openssl-3.0.12-nghttp2-NONE/xcframework/` (and into the
+   `archive/libcurl-8.1.2-openssl-3.5.10-nghttp2-NONE/xcframework/` (and into the
    `example/iOS Test App`). `cacert.pem` is also refreshed from curl.se.
 
 ## Wiring the output back into the app (manual copy step)
@@ -104,8 +129,12 @@ every platform, so `scripts/pre-release-tests` catches a regression here.
 The four xcframeworks consumed by the Xcode project live in `Files/LibCurl/libs/`. After a
 build, copy the freshly produced ones over:
 - `libcurl.xcframework`, `libcrypto.xcframework`, `libssl.xcframework` from
-  `archive/libcurl-8.1.2-openssl-3.0.12-nghttp2-NONE/xcframework/`
+  `archive/libcurl-8.1.2-openssl-3.5.10-nghttp2-NONE/xcframework/`
 - `libssh2.xcframework` from `libssh2/libssh2.xcframework`
+
+The xcframework Info.plists list the same libraries in a different order on every build;
+restore the committed ones (`git checkout -- LibCurl/libs/*/Info.plist`) unless the set of
+slices changed.
 
 There is **no automated step** that copies into `Files/LibCurl/libs/`; it is done by hand
 when the stack is rebuilt. Headers used by `LibCurl/` live under `Files/LibCurl/curl/`.

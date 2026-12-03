@@ -6,10 +6,11 @@ set -e
 rm -fr libssh2
 git clone https://github.com/palmin/libssh2/
 cd libssh2
-git checkout 4d68df450b0b38be0a8a22bee470af268c461a2c # shellfish-1.11.1 head, has the CVE-2026-55200 fix
+git checkout dc687ec62a04624616daacbcb8187e4608857a06 # shellfish-1.11.1 head: CVE-2026-55200 and ML-KEM shared secret fixes
 
-# keep the algorithms libssh2 stopped offering by default, last in preference, for old servers
-LEGACY_ALGOS="-DLIBSSH2_MD5_ENABLE -DLIBSSH2_MD5_PEM_ENABLE -DLIBSSH2_HMAC_RIPEMD_ENABLE -DLIBSSH2_BLOWFISH_ENABLE -DLIBSSH2_RC4_ENABLE -DLIBSSH2_CAST_ENABLE -DLIBSSH2_3DES_ENABLE"
+# keep the algorithms libssh2 stopped offering by default, last in preference, for old servers;
+# not Blowfish, RC4 or CAST, which live in OpenSSL's legacy provider and would fail when negotiated
+LEGACY_ALGOS="-DLIBSSH2_MD5_ENABLE -DLIBSSH2_MD5_PEM_ENABLE -DLIBSSH2_HMAC_RIPEMD_ENABLE -DLIBSSH2_3DES_ENABLE"
 
 # Define the combinations of PLATFORM, ARCH, OPENSSLDIR, and FOLDER
 combinations=(
