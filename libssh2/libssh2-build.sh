@@ -6,7 +6,7 @@ set -e
 rm -fr libssh2
 git clone https://github.com/palmin/libssh2/
 cd libssh2
-git checkout dc687ec62a04624616daacbcb8187e4608857a06 # shellfish-1.11.1 head: CVE-2026-55200 and ML-KEM shared secret fixes
+git checkout 71479599e1d03f3eb7421b72982923762fb9f433 # shellfish-1.11.1 head: CVE-2026-55200 fix, ML-KEM and sntrup761 hybrids
 
 # keep the algorithms libssh2 stopped offering by default, last in preference, for old servers;
 # not Blowfish, RC4 or CAST, which live in OpenSSL's legacy provider and would fail when negotiated
