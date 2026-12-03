@@ -142,7 +142,11 @@ when the stack is rebuilt. Headers used by `LibCurl/` live under `Files/LibCurl/
 ## Files of note
 
 - `build.sh` — top-level orchestrator and version pins
-- `custom-curl-libssh2.c` — our replacement for curl's `lib/vssh/libssh2.c`
+- `custom-curl-libssh2.c` — our replacement for curl's `lib/vssh/libssh2.c`. Besides the
+  `x-` SFTP commands it writes `SSH key exchange: <method>` as an info line right after
+  each handshake. Files' `LibCurl-Object.m` reads that line and applies its policy for key
+  exchange that is not post-quantum in the host key callback, before authenticating, so
+  carry the line forward when moving to a newer curl.
 - `openssl/openssl-build.sh` (+ `phase1`/`phase2`) — OpenSSL build
 - `libssh2/libssh2-build.sh` — libssh2 build (clones palmin fork, CMake per platform)
 - `curl/libcurl-build.sh` — curl build + patch application

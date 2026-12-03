@@ -2078,6 +2078,14 @@ static CURLcode ssh_statemach_act(struct Curl_easy *data, bool *block)
         break;
       }
 
+      /* Files reads this line before the host key check that follows, to apply its
+         policy for key exchange that is not post-quantum before authenticating */
+      {
+        const char *kex = libssh2_session_methods(sshc->ssh_session,
+                                                  LIBSSH2_METHOD_KEX);
+        infof(data, "SSH key exchange: %s", kex ? kex : "unknown");
+      }
+
       state(data, SSH_HOSTKEY);
 
       /* FALLTHROUGH */
