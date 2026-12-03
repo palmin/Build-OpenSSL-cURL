@@ -6,7 +6,10 @@ set -e
 rm -fr libssh2
 git clone https://github.com/palmin/libssh2/
 cd libssh2
-git checkout fde216d693998da03846b9c8e58528133ec91a92 # libssh2 1.11.1
+git checkout 4d68df450b0b38be0a8a22bee470af268c461a2c # shellfish-1.11.1 head, has the CVE-2026-55200 fix
+
+# keep the algorithms libssh2 stopped offering by default, last in preference, for old servers
+LEGACY_ALGOS="-DLIBSSH2_MD5_ENABLE -DLIBSSH2_MD5_PEM_ENABLE -DLIBSSH2_HMAC_RIPEMD_ENABLE -DLIBSSH2_BLOWFISH_ENABLE -DLIBSSH2_RC4_ENABLE -DLIBSSH2_CAST_ENABLE -DLIBSSH2_3DES_ENABLE"
 
 # Define the combinations of PLATFORM, ARCH, OPENSSLDIR, and FOLDER
 combinations=(
@@ -39,7 +42,16 @@ for combo in "${combinations[@]}"; do
 
     # Set SDKROOT and CFLAGS
     export SDKROOT="${DEVELOPER}/Platforms/${PLATFORM}.platform/Developer/SDKs/${PLATFORM}.sdk"
-    export CFLAGS="-arch $ARCH $OPTFLAG -pipe -no-cpp-precomp -isysroot $SDKROOT"
+
+    # pin the minimum OS as curl and OpenSSL do, instead of inheriting the SDK's version
+    case "$PLATFORM" in
+        MacOSX)           MINVER="-mmacosx-version-min=13.1" ;;
+        iPhoneOS)         MINVER="-miphoneos-version-min=14.0" ;;
+        iPhoneSimulator)  MINVER="-mios-simulator-version-min=14.0" ;;
+        AppleTVOS)        MINVER="-mtvos-version-min=14.0" ;;
+        AppleTVSimulator) MINVER="-mtvos-simulator-version-min=14.0" ;;
+    esac
+    export CFLAGS="-arch $ARCH $OPTFLAG -pipe -no-cpp-precomp -isysroot $SDKROOT $MINVER $LEGACY_ALGOS"
 
     # Special case for arm64 MacOSX to make it clear we are not building for iOS
     CMAKE_EXTRA=""

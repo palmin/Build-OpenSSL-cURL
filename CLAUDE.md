@@ -20,9 +20,25 @@ the binaries in a `LibCurl.framework` that all apps link.
 Set at the top of `build.sh`:
 - OpenSSL **3.0.12**
 - libcurl **8.1.2**
-- libssh2 **1.11.1** — from the fork `github.com/palmin/libssh2`, pinned to commit
-  `fde216d693998da03846b9c8e58528133ec91a92` (cloned fresh by `libssh2-build.sh`)
+- libssh2 **1.11.1 + fork** — from `github.com/palmin/libssh2` branch `shellfish-1.11.1`
+  (the one ShellFish and Working Copy build), pinned in `libssh2-build.sh` to commit
+  `4d68df450b0b38be0a8a22bee470af268c461a2c` (cloned fresh each run). Has the
+  CVE-2026-55200 packet-length fix and the ML-KEM hybrid KEX code, which compiles only
+  against OpenSSL 3.5 or newer, so with 3.0.12 the build offers no `mlkem` KEX.
 - nghttp2 1.55.1 — present but **disabled** in our build (no HTTP/2)
+
+### libssh2 build flags
+
+- Upstream `b89858b8` stopped offering 3DES, Blowfish, RC4, CAST, the MD5 and RIPEMD-160
+  MACs and MD5-derived encrypted PEM keys unless opted in. Files must keep working with
+  old servers, so `libssh2-build.sh` passes `-DLIBSSH2_*_ENABLE` for all of them in
+  `LEGACY_ALGOS`; libssh2 lists them last, so a server only gets them when it offers
+  nothing better. After moving the pin, compare the offered lists before and after with
+  the lister in `Files/Plans/libssh2-pq-update.md` so nothing drops out unnoticed.
+- The minimum OS is pinned with `-m*-version-min` (macOS 13.1 like curl, 14.0 for iOS and
+  tvOS). Without it clang takes the SDK's own version, which shipped slices claiming iOS
+  26.5 and macOS 26.0 to apps deploying to 18.2 and 15.2. Check with
+  `otool -l <slice>.a | grep -A4 LC_BUILD_VERSION`.
 
 ## How to build
 
