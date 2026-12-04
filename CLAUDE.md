@@ -25,7 +25,7 @@ Set at the top of `build.sh`:
 - libcurl **8.1.2**
 - libssh2 **1.11.1 + fork** — from `github.com/palmin/libssh2` branch `shellfish-1.11.1`
   (the one ShellFish and Working Copy build), pinned in `libssh2-build.sh` to commit
-  `cbd732eef535f8ab3f691335f74d5c088bd2dbed` (cloned fresh each run). Has the
+  `0cffe6982e742042b19143d3428ffe063d33e92c` (cloned fresh each run). Has the
   CVE-2026-55200 packet-length fix and the ML-KEM hybrid KEX code, which compiles only
   against OpenSSL 3.5 or newer (`src/openssl.h` checks `OPENSSL_VERSION_NUMBER`) and
   puts `mlkem768x25519-sha256`, `mlkem768nistp256-sha256` and `mlkem1024nistp384-sha384`
@@ -36,8 +36,9 @@ Set at the top of `build.sh`:
   `convert_ssh2_keytype` has no constant for it, so Files' `LibCurl-Object.m` names it from
   the key blob. `libssh2_session_hostkey_offered` and `libssh2_session_hostkey_prove` read
   the host keys OpenSSH announces after login (`hostkeys-00@openssh.com`) and ask the
-  server to prove one (`hostkeys-prove-00@openssh.com`), which Files uses to learn a
-  server's ML-DSA key through the host key hooks below.
+  server to prove one (`hostkeys-prove-00@openssh.com`), RSA keys included, which Files
+  uses to learn a server's ML-DSA key, or its RSA key in place of a 256 bit curve key,
+  through the host key hooks below.
 - Until `dc687ec6` those hybrids failed about one handshake in 256: the classical secret
   lost leading zero bytes before hashing. One test run rarely shows that, so after
   touching KEX code loop a few thousand logged-in handshakes against the SFTP test
