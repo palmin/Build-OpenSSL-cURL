@@ -106,6 +106,45 @@ static LIBSSH2_REALLOC_FUNC(my_libssh2_realloc);
 static LIBSSH2_FREE_FUNC(my_libssh2_free);
 #endif
 static CURLcode ssh_force_knownhost_key_type(struct Curl_easy *data);
+
+/* --- BEGIN custom: host key hooks -------------------------------------------
+ *
+ * Set by Files with curl_libssh2_set_hostkey_hooks, so it can ask for an
+ * ssh-mldsa44-ed25519 host key it has learned for a server and learn one from
+ * the host keys OpenSSH announces after login. Both get the
+ * CURLOPT_SSH_HOSTKEYDATA pointer to find whose connection it is, and neither
+ * can fail the transfer.
+ *
+ * preference: before the handshake, when known_hosts chose no host key type,
+ * writes a list for libssh2_session_method_pref into prefs and returns 1, or
+ * returns 0 to keep libssh2's order.
+ * connected: once the SFTP channel is open, by which time libssh2 has read
+ * the announced keys; the session is in non-blocking mode.
+ */
+typedef int (*curl_libssh2_hostkey_preference_cb)(void *clientp,
+                                                  LIBSSH2_SESSION *session,
+                                                  char *prefs,
+                                                  size_t prefs_len);
+typedef void (*curl_libssh2_connected_cb)(void *clientp,
+                                          LIBSSH2_SESSION *session);
+
+static curl_libssh2_hostkey_preference_cb hostkey_preference_hook;
+static curl_libssh2_connected_cb connected_hook;
+
+CURL_EXTERN void curl_libssh2_set_hostkey_hooks(
+  curl_libssh2_hostkey_preference_cb preference,
+  curl_libssh2_connected_cb connected);
+
+void curl_libssh2_set_hostkey_hooks(
+  curl_libssh2_hostkey_preference_cb preference,
+  curl_libssh2_connected_cb connected)
+{
+  hostkey_preference_hook = preference;
+  connected_hook = connected;
+}
+
+/* --- END custom: host key hooks ------------------------------------------ */
+
 static CURLcode ssh_connect(struct Curl_easy *data, bool *done);
 static CURLcode ssh_multi_statemach(struct Curl_easy *data, bool *done);
 static CURLcode ssh_do(struct Curl_easy *data, bool *done);
@@ -2060,6 +2099,21 @@ static CURLcode ssh_statemach_act(struct Curl_easy *data, bool *block)
         break;
       }
 
+      /* custom: a host key Files has learned for the server, unless
+         known_hosts chose one; a list libssh2 refuses keeps its own order */
+      if(hostkey_preference_hook && !data->set.str[STRING_SSH_KNOWNHOSTS]) {
+        char prefs[1024];
+        memset(prefs, 0, sizeof(prefs));
+        if(hostkey_preference_hook(data->set.ssh_hostkeyfunc_userp,
+                                   sshc->ssh_session,
+                                   prefs, sizeof(prefs)) == 1) {
+          prefs[sizeof(prefs) - 1] = '\0';
+          infof(data, "Set \"%s\" as SSH hostkey preference", prefs);
+          (void)libssh2_session_method_pref(sshc->ssh_session,
+                                            LIBSSH2_METHOD_HOSTKEY, prefs);
+        }
+      }
+
       state(data, SSH_S_STARTUP);
       /* FALLTHROUGH */
 
@@ -2470,6 +2524,12 @@ static CURLcode ssh_statemach_act(struct Curl_easy *data, bool *block)
         sshc->actualcode = CURLE_FAILED_INIT;
         break;
       }
+
+      /* custom: opening the channel read past the host keys OpenSSH announces
+         after login, which Files can now prove and learn */
+      if(connected_hook)
+        connected_hook(data->set.ssh_hostkeyfunc_userp, sshc->ssh_session);
+
       state(data, SSH_SFTP_REALPATH);
       break;
 

@@ -25,7 +25,7 @@ Set at the top of `build.sh`:
 - libcurl **8.1.2**
 - libssh2 **1.11.1 + fork** — from `github.com/palmin/libssh2` branch `shellfish-1.11.1`
   (the one ShellFish and Working Copy build), pinned in `libssh2-build.sh` to commit
-  `f425b83af1f352dff8e1582ebe740007d1288c06` (cloned fresh each run). Has the
+  `cbd732eef535f8ab3f691335f74d5c088bd2dbed` (cloned fresh each run). Has the
   CVE-2026-55200 packet-length fix and the ML-KEM hybrid KEX code, which compiles only
   against OpenSSL 3.5 or newer (`src/openssl.h` checks `OPENSSL_VERSION_NUMBER`) and
   puts `mlkem768x25519-sha256`, `mlkem768nistp256-sha256` and `mlkem1024nistp384-sha384`
@@ -34,7 +34,10 @@ Set at the top of `build.sh`:
   verifies OpenSSH 10.6's `ssh-mldsa44-ed25519` host keys (OpenSSL 3.5's ML-DSA-44), last
   in the host key order so servers keep presenting the key a client has stored; curl's
   `convert_ssh2_keytype` has no constant for it, so Files' `LibCurl-Object.m` names it from
-  the key blob.
+  the key blob. `libssh2_session_hostkey_offered` and `libssh2_session_hostkey_prove` read
+  the host keys OpenSSH announces after login (`hostkeys-00@openssh.com`) and ask the
+  server to prove one (`hostkeys-prove-00@openssh.com`), which Files uses to learn a
+  server's ML-DSA key through the host key hooks below.
 - Until `dc687ec6` those hybrids failed about one handshake in 256: the classical secret
   lost leading zero bytes before hashing. One test run rarely shows that, so after
   touching KEX code loop a few thousand logged-in handshakes against the SFTP test
@@ -151,7 +154,11 @@ when the stack is rebuilt. Headers used by `LibCurl/` live under `Files/LibCurl/
   `x-` SFTP commands it writes `SSH key exchange: <method>` as an info line right after
   each handshake. Files' `LibCurl-Object.m` reads that line and applies its policy for key
   exchange that is not post-quantum in the host key callback, before authenticating, so
-  carry the line forward when moving to a newer curl.
+  carry the line forward when moving to a newer curl. It also has
+  `curl_libssh2_set_hostkey_hooks`, which `LibCurl-Object.m` calls once: one hook is asked
+  for a host key preference before the handshake when no known_hosts file chose one, and
+  the other gets the libssh2 session once the SFTP channel is open, both with the
+  `CURLOPT_SSH_HOSTKEYDATA` pointer. Carry those forward too.
 - `openssl/openssl-build.sh` (+ `phase1`/`phase2`) — OpenSSL build
 - `libssh2/libssh2-build.sh` — libssh2 build (clones palmin fork, CMake per platform)
 - `curl/libcurl-build.sh` — curl build + patch application
