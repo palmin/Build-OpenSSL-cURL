@@ -25,12 +25,16 @@ Set at the top of `build.sh`:
 - libcurl **8.1.2**
 - libssh2 **1.11.1 + fork** — from `github.com/palmin/libssh2` branch `shellfish-1.11.1`
   (the one ShellFish and Working Copy build), pinned in `libssh2-build.sh` to commit
-  `71479599e1d03f3eb7421b72982923762fb9f433` (cloned fresh each run). Has the
+  `f425b83af1f352dff8e1582ebe740007d1288c06` (cloned fresh each run). Has the
   CVE-2026-55200 packet-length fix and the ML-KEM hybrid KEX code, which compiles only
   against OpenSSL 3.5 or newer (`src/openssl.h` checks `OPENSSL_VERSION_NUMBER`) and
   puts `mlkem768x25519-sha256`, `mlkem768nistp256-sha256` and `mlkem1024nistp384-sha384`
   first in the KEX list, followed by `sntrup761x25519-sha512` and its `@openssh.com`
-  name (its own `sntrup761.c`, no OpenSSL needed) for OpenSSH 9.0 to 9.8 servers.
+  name (its own `sntrup761.c`, no OpenSSL needed) for OpenSSH 9.0 to 9.8 servers. It also
+  verifies OpenSSH 10.6's `ssh-mldsa44-ed25519` host keys (OpenSSL 3.5's ML-DSA-44), last
+  in the host key order so servers keep presenting the key a client has stored; curl's
+  `convert_ssh2_keytype` has no constant for it, so Files' `LibCurl-Object.m` names it from
+  the key blob.
 - Until `dc687ec6` those hybrids failed about one handshake in 256: the classical secret
   lost leading zero bytes before hashing. One test run rarely shows that, so after
   touching KEX code loop a few thousand logged-in handshakes against the SFTP test
