@@ -25,7 +25,7 @@ Set at the top of `build.sh`:
 - libcurl **8.1.2**
 - libssh2 **1.11.1 + fork** — from `github.com/palmin/libssh2` branch `shellfish-1.11.1`
   (the one ShellFish and Working Copy build), pinned in `libssh2-build.sh` to commit
-  `8f7bf23be7b9bcb8499038eefe6b56fa5b578ebb` (cloned fresh each run). Has the
+  `6faeca1227037de314cdb041fcf646e1e3b31d30` (cloned fresh each run). Has the
   CVE-2026-55200 packet-length fix and the ML-KEM hybrid KEX code, which compiles only
   against OpenSSL 3.5 or newer (`src/openssl.h` checks `OPENSSL_VERSION_NUMBER`) and
   puts `mlkem768x25519-sha256`, `mlkem768nistp256-sha256` and `mlkem1024nistp384-sha384`
@@ -41,6 +41,9 @@ Set at the top of `build.sh`:
   through the host key hooks below. It also signs with `ssh-mldsa44-ed25519` user keys from
   OpenSSH key files and their `ssh-mldsa44-ed25519-cert` certificates, and
   `libssh2_session_server_sign_algorithms` returns the server's `server-sig-algs`.
+  `libssh2_userauth_failure_methods` gives the methods and partial success flag of the
+  last `SSH_MSG_USERAUTH_FAILURE`, which ShellFish uses for two-step logins; curl does not
+  call it.
 - Until `dc687ec6` those hybrids failed about one handshake in 256: the classical secret
   lost leading zero bytes before hashing. One test run rarely shows that, so after
   touching KEX code loop a few thousand logged-in handshakes against the SFTP test

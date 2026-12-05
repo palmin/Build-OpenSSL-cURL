@@ -6,7 +6,7 @@ set -e
 rm -fr libssh2
 git clone https://github.com/palmin/libssh2/
 cd libssh2
-git checkout 8f7bf23be7b9bcb8499038eefe6b56fa5b578ebb # shellfish-1.11.1 head: CVE-2026-55200 fix, ML-KEM and sntrup761 hybrids, ssh-mldsa44-ed25519 host keys, hostkeys-00 and hostkeys-prove-00 (RSA keys too), ssh-mldsa44-ed25519 user keys and server-sig-algs
+git checkout 6faeca1227037de314cdb041fcf646e1e3b31d30 # shellfish-1.11.1 head: CVE-2026-55200 fix, ML-KEM and sntrup761 hybrids, ssh-mldsa44-ed25519 host keys, hostkeys-00 and hostkeys-prove-00 (RSA keys too), ssh-mldsa44-ed25519 user keys, server-sig-algs and the methods each authentication failure allows next
 
 # keep the algorithms libssh2 stopped offering by default, last in preference, for old servers;
 # not Blowfish, RC4 or CAST, which live in OpenSSL's legacy provider and would fail when negotiated
