@@ -25,12 +25,15 @@ Set at the top of `build.sh`:
 - libcurl **8.1.2**
 - libssh2 **1.11.1 + fork** — from `github.com/palmin/libssh2` branch `shellfish-1.11.1`
   (the one ShellFish and Working Copy build), pinned in `libssh2-build.sh` to commit
-  `99730e8c9cc4a634c27988b2fa9ee3675e026188` (cloned fresh each run). Has the
+  `c67cddaf79b8fb553a5596d9385a69acd8367120` (cloned fresh each run). Has the
   CVE-2026-55200 packet-length fix and the ML-KEM hybrid KEX code, which compiles only
   against OpenSSL 3.5 or newer (`src/openssl.h` checks `OPENSSL_VERSION_NUMBER`) and
   puts `mlkem768x25519-sha256`, `mlkem768nistp256-sha256` and `mlkem1024nistp384-sha384`
   first in the KEX list, followed by `sntrup761x25519-sha512` and its `@openssh.com`
-  name (its own `sntrup761.c`, no OpenSSL needed) for OpenSSH 9.0 to 9.8 servers. It also
+  name (its own `sntrup761.c`, no OpenSSL needed) for OpenSSH 9.0 to 9.8 servers. Since
+  `b39ada98` a failed hash of a hybrid's shared secret or a failed random source ends the
+  key exchange with an error, where the ML-KEM hybrids went on without keys and sntrup761
+  called `abort()`. It also
   verifies OpenSSH 10.6's `ssh-mldsa44-ed25519` host keys (OpenSSL 3.5's ML-DSA-44), last
   in the host key order so servers keep presenting the key a client has stored; curl's
   `convert_ssh2_keytype` has no constant for it, so Files' `LibCurl-Object.m` names it from
