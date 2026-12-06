@@ -25,7 +25,7 @@ Set at the top of `build.sh`:
 - libcurl **8.1.2**
 - libssh2 **1.11.1 + fork** — from `github.com/palmin/libssh2` branch `shellfish-1.11.1`
   (the one ShellFish and Working Copy build), pinned in `libssh2-build.sh` to commit
-  `6faeca1227037de314cdb041fcf646e1e3b31d30` (cloned fresh each run). Has the
+  `99730e8c9cc4a634c27988b2fa9ee3675e026188` (cloned fresh each run). Has the
   CVE-2026-55200 packet-length fix and the ML-KEM hybrid KEX code, which compiles only
   against OpenSSL 3.5 or newer (`src/openssl.h` checks `OPENSSL_VERSION_NUMBER`) and
   puts `mlkem768x25519-sha256`, `mlkem768nistp256-sha256` and `mlkem1024nistp384-sha384`
@@ -38,7 +38,10 @@ Set at the top of `build.sh`:
   the host keys OpenSSH announces after login (`hostkeys-00@openssh.com`) and ask the
   server to prove one (`hostkeys-prove-00@openssh.com`), RSA keys included, which Files
   uses to learn a server's ML-DSA key, or its RSA key in place of a 256 bit curve key,
-  through the host key hooks below. It also signs with `ssh-mldsa44-ed25519` user keys from
+  through the host key hooks below. Only the first announcement is kept, so the blobs
+  handed out stay valid for the session, and a proof works on its own copy of the key
+  (since `99730e8c`; before, a second announcement during a proof made it read freed
+  memory, as Files passes libssh2's own blob). It also signs with `ssh-mldsa44-ed25519` user keys from
   OpenSSH key files and their `ssh-mldsa44-ed25519-cert` certificates, and
   `libssh2_session_server_sign_algorithms` returns the server's `server-sig-algs`.
   `libssh2_userauth_failure_methods` gives the methods and partial success flag of the
